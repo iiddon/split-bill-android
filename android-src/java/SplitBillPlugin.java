@@ -2,6 +2,10 @@ package io.github.iiddon.splitbill;
 
 import android.Manifest;
 import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.view.View;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -144,6 +148,69 @@ public class SplitBillPlugin extends Plugin {
         }).start();
     }
 
+    private File writeCache(String b64, String filename) throws Exception {
+        File dir = new File(getContext().getCacheDir(), "share");
+        if (!dir.exists()) dir.mkdirs();
+        File f = new File(dir, filename.replaceAll("[^a-zA-Z0-9._-]", "-"));
+        FileOutputStream fo = new FileOutputStream(f);
+        try {
+            fo.write(Base64.decode(b64, Base64.DEFAULT));
+        } finally {
+            fo.close();
+        }
+        return f;
+    }
+
+    @PluginMethod
+    public void readClipboard(final PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                String t = "";
+                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(getContext());
+                    if (cs != null) t = cs.toString();
+                }
+                JSObject r = new JSObject();
+                r.put("text", t);
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "Clipboard tidak bisa dibaca" : e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void copyImage(final PluginCall call) {
+        final String b64 = call.getString("base64", "");
+        final String filename = call.getString("filename", "tagihan.png");
+        getActivity().runOnUiThread(() -> {
+            try {
+                File f = writeCache(b64, "salin-" + filename);
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null) throw new Exception("Clipboard tidak tersedia");
+                cm.setPrimaryClip(ClipData.newUri(getContext().getContentResolver(), "Tagihan Split Bill", uri));
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "Gambar tidak bisa disalin" : e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setBarColor(final PluginCall call) {
+        final String color = call.getString("color", "#f3f4f1");
+        getActivity().runOnUiThread(() -> {
+            try {
+                View root = (View) getBridge().getWebView().getParent();
+                root.setBackgroundColor(Color.parseColor(color));
+            } catch (Exception ignored) {
+            }
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void shareWhatsApp(PluginCall call) {
         String b64 = call.getString("base64", "");
@@ -153,15 +220,7 @@ public class SplitBillPlugin extends Plugin {
         try {
             Intent i = new Intent(Intent.ACTION_SEND);
             if (b64 != null && !b64.isEmpty()) {
-                File dir = new File(getContext().getCacheDir(), "share");
-                if (!dir.exists()) dir.mkdirs();
-                File f = new File(dir, filename.replaceAll("[^a-zA-Z0-9._-]", "-"));
-                FileOutputStream fo = new FileOutputStream(f);
-                try {
-                    fo.write(Base64.decode(b64, Base64.DEFAULT));
-                } finally {
-                    fo.close();
-                }
+                File f = writeCache(b64, filename);
                 Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
                 i.setType("image/png");
                 i.putExtra(Intent.EXTRA_STREAM, uri);
