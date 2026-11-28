@@ -199,6 +199,19 @@ public class SplitBillPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setTextZoom(final PluginCall call) {
+        final int pct = call.getInt("percent", 105);
+        getActivity().runOnUiThread(() -> {
+            try {
+                float scale = getContext().getResources().getConfiguration().fontScale;
+                getBridge().getWebView().getSettings().setTextZoom(Math.round(Math.max(1f, scale) * Math.max(70, Math.min(160, pct))));
+            } catch (Exception ignored) {
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void setBarColor(final PluginCall call) {
         final String color = call.getString("color", "#f3f4f1");
         getActivity().runOnUiThread(() -> {
