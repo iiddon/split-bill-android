@@ -1,0 +1,17 @@
+{
+  "name": "split-bill-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplikasi Android (APK) untuk Split Bill Struk",
+  "scripts": {
+    "android:prepare": "cap add android && capacitor-assets generate --android && python3 scripts/patch_android.py && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.0.0"
+  }
+}

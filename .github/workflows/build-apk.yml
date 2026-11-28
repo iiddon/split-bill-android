@@ -1,0 +1,89 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek secret KEYSTORE_PASSWORD
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error title=Secret belum diisi::Tambahkan secret KEYSTORE_PASSWORD di Settings > Secrets and variables > Actions, lalu jalankan ulang."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Pasang Capacitor
+        run: npm install --no-audit --no-fund
+
+      - name: Buat proyek Android
+        run: npx cap add android
+
+      - name: Ikon dan splash
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#0f766e' --splashBackgroundColor '#f3f4f1' --splashBackgroundColorDark '#15191e'
+
+      - name: Pasang bagian Split Bill
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: python3 scripts/patch_android.py
+
+      - name: Sinkron
+        run: npx cap sync android
+
+      - name: Build APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Siapkan file
+        id: apk
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/split-bill-${VERSION}.apk"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Simpan sebagai hasil build
+        uses: actions/upload-artifact@v4
+        with:
+          name: split-bill-apk
+          path: out/*.apk
+
+      - name: Terbitkan di Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ steps.apk.outputs.version }}
+          name: Split Bill APK ${{ steps.apk.outputs.version }}
+          body: |
+            Unduh **split-bill-${{ steps.apk.outputs.version }}.apk** di bawah, lalu buka file itu di HP Android untuk memasang.
+            Build #${{ github.run_number }}.
+          files: out/*.apk
+          make_latest: true

@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.iiddon.splitbill",
+  "appName": "Split Bill",
+  "webDir": "www",
+  "server": {
+    "url": "https://iiddon.github.io/split-bill-apps/",
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
