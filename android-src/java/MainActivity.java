@@ -1,6 +1,10 @@
 package io.github.iiddon.splitbill;
 
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.os.Bundle;
+import android.webkit.WebSettings;
 import android.view.View;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
@@ -22,7 +26,10 @@ public class MainActivity extends BridgeActivity {
 
         // Ukuran huruf: ikuti ukuran font HP, sedikit lebih besar dari bawaan WebView
         float scale = getResources().getConfiguration().fontScale;
-        wv.getSettings().setTextZoom(Math.round(Math.max(1f, scale) * 110));
+        wv.getSettings().setTextZoom(Math.round(Math.max(1f, scale) * 105));
+
+        // Selalu ambil tampilan terbaru dari GitHub Pages; pakai salinan lama hanya kalau sedang offline
+        wv.getSettings().setCacheMode(isOnline() ? WebSettings.LOAD_NO_CACHE : WebSettings.LOAD_CACHE_ELSE_NETWORK);
 
         // Jangan tertutup status bar / tombol navigasi / keyboard (Android 15 edge-to-edge)
         final View root = (View) wv.getParent();
@@ -53,5 +60,16 @@ public class MainActivity extends BridgeActivity {
                 });
             }
         });
+    }
+
+    private boolean isOnline() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) {
+            return true;
+        }
     }
 }

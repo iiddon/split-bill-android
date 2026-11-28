@@ -33,6 +33,7 @@ man = read(man_p)
 perms = [
     "android.permission.READ_CONTACTS",
     "android.permission.CAMERA",
+    "android.permission.ACCESS_NETWORK_STATE",
 ]
 add = "".join(f'    <uses-permission android:name="{p}" />\n' for p in perms if p not in man)
 queries = """    <queries>
